@@ -30,6 +30,9 @@ export function postgresDaemons(effects: T.Effects, password: string) {
     exec: {
       command: sdk.useEntrypoint(['-c', 'listen_addresses=127.0.0.1']),
       env: {
+        // Explicit: the image's ENV is not applied when this daemon runs in
+        // init (pre-migrate), leaving PGDATA empty and crash-looping postgres.
+        PGDATA: `${POSTGRES_PATH}/data`,
         POSTGRES_DB,
         POSTGRES_USER,
         POSTGRES_PASSWORD: password,
