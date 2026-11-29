@@ -54,32 +54,38 @@ curl -sL "https://raw.githubusercontent.com/block/buzz/$COMMIT/crates/buzz-relay
    never offer, and that a role change needs a `remove-member` before the
    `add-member` (upstream inserts `ON CONFLICT … DO NOTHING`).
 
-## Schema migrations that stop startup
+## Schema migration compatibility
 
-With `BUZZ_AUTO_MIGRATE=true` the relay applies every new file in `migrations/`
-at startup, and some refuse to run against existing data — the relay then
-crash-loops. Diff the two commits' `migrations/` listings (the contents API at
-each ref; GitHub's compare truncates its file list on a large range) and read
-every new file for a `RAISE EXCEPTION`. A fresh install never exercises these.
+`init/migrateDatabase.ts` starts PostgreSQL temporarily and runs upstream's
+`buzz-admin migrate` during initialization. A failure fails initialization;
+on an update, StartOS restores the previous package and data. Keep schema
+work in this phase, not only at relay startup: a startup failure is too late
+for update rollback. The running relay has `BUZZ_AUTO_MIGRATE=false`.
+
+Diff the two commits' `migrations/` listings (the contents API at each ref;
+GitHub's compare truncates its file list on a large range) and read every new
+file for a `RAISE EXCEPTION`. A fresh install never exercises populated-data
+guards.
 
 The guards that matter as of `0.3.0` (migrations `0069`–`0086`):
 
-- `0076`, `0078`, `0081`, `0086` need indexes on populated tables. Relay
-  startup migration builds each missing one itself, in its own transaction,
-  under a one-second lock and five-second statement budget, so a relay this
-  package serves needs nothing extra. A database too large for that budget
-  fails closed and crash-loops with an error naming the index; the fix is
-  upstream's out-of-band prebuild (`docs/artifact-sync-deployment.md`,
-  `docs/profile-search.md`, `docs/private-media-index-deployment.md`), which
-  this package does not automate. A _direct SQL_ application of these files
-  refuses a populated table — that is the text the `RAISE EXCEPTION` grep
-  finds, and it does not apply to startup migration.
-- `0083` refuses duplicate case-insensitive listed channel names and has no
-  startup fallback. Upstream ships it as the contract half of a two-release
-  rule (`docs/channel-name-uniqueness-deployment.md`). A relay with
-  duplicates stops at startup on `0.3.0` until they are renamed. Check before
-  upgrading: open, not unlisted, not deleted streams and forums, grouped by
-  `lower(name)` per community.
+- Upstream's migrator prebuilds missing indexes for `0076`, `0078`, and
+  `0081`, each in its own transaction under a one-second lock and five-second
+  statement budget. `0086` builds its index inline under the same budgets.
+  A larger database can still exceed a budget and fail the update. The
+  out-of-band prebuild is described in upstream's
+  `docs/artifact-sync-deployment.md`, `docs/profile-search.md`, and
+  `docs/private-media-index-deployment.md`; this package does not automate
+  those maintenance procedures. Direct SQL application of `0076`, `0078`,
+  and `0081` refuses a populated table instead of using the migrator's
+  prebuild path.
+- `0083` refuses duplicate case-insensitive listed channel names. Upstream
+  ships it as the contract half of a two-release rule
+  (`docs/channel-name-uniqueness-deployment.md`). A database with duplicates
+  fails the update rather than leaving the new relay crash-looping. The
+  affected channels are open, not unlisted, not deleted streams and forums,
+  grouped by `lower(name)` per community; archived channels still count.
+  Release notes must tell users to resolve duplicates before updating.
 
 ## What must not change in a bump
 
