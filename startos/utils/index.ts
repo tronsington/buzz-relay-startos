@@ -28,7 +28,12 @@ export function postgresDaemons(effects: T.Effects, password: string) {
   return sdk.Daemons.of(effects).addDaemon('postgres', {
     subcontainer,
     exec: {
-      command: sdk.useEntrypoint(['-c', 'listen_addresses=127.0.0.1']),
+      // DIAGNOSTIC ONLY: log env var NAMES (never values) reaching postgres.
+      command: [
+        'sh',
+        '-c',
+        "echo \"[pg-diag] uid=$(id -u) PGDATA=[${PGDATA:+set}] env-keys: $(env | cut -d= -f1 | sort | tr '\\n' ' ')\"; exec docker-entrypoint.sh postgres -c listen_addresses=127.0.0.1",
+      ],
       env: {
         // Explicit: the image's ENV is not applied when this daemon runs in
         // init (pre-migrate), leaving PGDATA empty and crash-looping postgres.
