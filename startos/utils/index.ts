@@ -1,4 +1,4 @@
-import { T } from '@start9labs/start-sdk'
+import { SubContainer, T } from '@start9labs/start-sdk'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { POSTGRES_DB, POSTGRES_PATH, POSTGRES_USER } from './constants'
@@ -12,7 +12,49 @@ export function postgresUrl(password: string): string {
   return `postgres://${POSTGRES_USER}:${password}@127.0.0.1:5432/${POSTGRES_DB}`
 }
 
-export function postgresDaemons(effects: T.Effects, password: string) {
+const ENV_FILE = '/.startos-init-env'
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+/**
+ * StartOS init contexts currently start subcontainer commands without their
+ * environment (observed on winter-shelf: only HOME LANG PATH PWD SHLVL reach
+ * the process, so the image's PGDATA and every `exec.env` value are missing).
+ * Work around it by writing the environment to a 0600 file in the
+ * subcontainer and sourcing it from a wrapper that deletes the file before
+ * exec'ing the real command, so values never appear on a command line.
+ */
+export async function envFileCommand(
+  subcontainer: SubContainer<any>,
+  env: Record<string, string>,
+  command: [string, ...string[]],
+  owner?: string,
+): Promise<{ command: [string, ...string[]] }> {
+  const body = Object.entries(env)
+    .map(([k, v]) => `export ${k}=${shellQuote(v)}`)
+    .join('\n')
+  await subcontainer.writeFile(ENV_FILE, body + '\n', { mode: 0o600 })
+  if (owner) {
+    await subcontainer.execFail(['chown', owner, ENV_FILE], { user: 'root' })
+  }
+  return {
+    command: [
+      'sh',
+      '-c',
+      `. ${ENV_FILE} && rm -f ${ENV_FILE} && exec "$@"`,
+      'startos-env',
+      ...command,
+    ],
+  }
+}
+
+export function postgresDaemons(
+  effects: T.Effects,
+  password: string,
+  { initContext = false }: { initContext?: boolean } = {},
+) {
   const subcontainer = sdk.SubContainer.of(
     effects,
     { imageId: 'postgres' },
@@ -25,19 +67,28 @@ export function postgresDaemons(effects: T.Effects, password: string) {
     'postgres',
   )
 
+  const env = { POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD: password }
+
   return sdk.Daemons.of(effects).addDaemon('postgres', {
     subcontainer,
-    exec: {
-      command: sdk.useEntrypoint(['-c', 'listen_addresses=127.0.0.1']),
-      env: {
-        // Explicit: the image's ENV is not applied when this daemon runs in
-        // init (pre-migrate), leaving PGDATA empty and crash-looping postgres.
-        PGDATA: `${POSTGRES_PATH}/data`,
-        POSTGRES_DB,
-        POSTGRES_USER,
-        POSTGRES_PASSWORD: password,
-      },
-    },
+    exec: initContext
+      ? {
+          fn: async () =>
+            envFileCommand(
+              subcontainer,
+              { ...env, PGDATA: `${POSTGRES_PATH}/data` },
+              [
+                'docker-entrypoint.sh',
+                'postgres',
+                '-c',
+                'listen_addresses=127.0.0.1',
+              ],
+            ),
+        }
+      : {
+          command: sdk.useEntrypoint(['-c', 'listen_addresses=127.0.0.1']),
+          env,
+        },
     ready: {
       display: null,
       fn: async () => {
