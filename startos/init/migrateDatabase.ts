@@ -13,20 +13,40 @@ export const migrateDatabase = sdk.setupOnInit(async (effects) => {
     sdk.Mounts.of(),
     'buzz-migrate',
   )
+  // Run migrate exactly once. A oneshot that exits non-zero is restarted until
+  // runUntilSuccess times out, which hides the migration's own error (e.g. the
+  // 0083 duplicate-channel-name message) behind a generic 5-minute timeout.
+  // So the oneshot always "succeeds" and we fail init ourselves afterwards.
+  let failure: string | null = null
   await postgresDaemons(effects, password, { initContext: true })
     .addOneshot('migrate', {
       subcontainer: migrateSub,
       exec: {
-        // Init drops exec.env (see envFileCommand), so pass it via a file.
-        fn: async () =>
-          envFileCommand(
+        fn: async () => {
+          // Init drops exec.env (see envFileCommand), so pass it via a file.
+          const { command } = await envFileCommand(
             migrateSub,
             { DATABASE_URL: postgresUrl(password) },
             ['/usr/local/bin/buzz-admin', 'migrate'],
             'buzz:buzz',
-          ),
+          )
+          const res = await migrateSub.exec(command, { timeout: null })
+          // exec captures output; echo it so it still reaches the service logs.
+          if (res.stdout) console.log(String(res.stdout))
+          if (res.stderr) console.error(String(res.stderr))
+          if (res.exitCode !== 0) {
+            const out = `${res.stderr}\n${res.stdout}`
+            const line = out
+              .split('\n')
+              .reverse()
+              .find((l) => /error/i.test(l))
+            failure = (line ?? out).trim().slice(0, 2000)
+          }
+          return null
+        },
       },
       requires: ['postgres'],
     })
     .runUntilSuccess(300_000)
+  if (failure) throw new Error(`Database migration failed: ${failure}`)
 })
