@@ -17,7 +17,7 @@ export const migrateDatabase = sdk.setupOnInit(async (effects) => {
   // runUntilSuccess times out, which hides the migration's own error (e.g. the
   // 0083 duplicate-channel-name message) behind a generic 5-minute timeout.
   // So the oneshot always "succeeds" and we fail init ourselves afterwards.
-  let failure: string | null = null
+  const result: { failure: string | null } = { failure: null }
   await postgresDaemons(effects, password, { initContext: true })
     .addOneshot('migrate', {
       subcontainer: migrateSub,
@@ -35,12 +35,12 @@ export const migrateDatabase = sdk.setupOnInit(async (effects) => {
           if (res.stdout) console.log(String(res.stdout))
           if (res.stderr) console.error(String(res.stderr))
           if (res.exitCode !== 0) {
-            const out = `${res.stderr}\n${res.stdout}`
+            const out = `${String(res.stderr)}\n${String(res.stdout)}`
             const line = out
               .split('\n')
               .reverse()
               .find((l) => /error/i.test(l))
-            failure = (line ?? out).trim().slice(0, 2000)
+            result.failure = (line ?? out).trim().slice(0, 2000)
           }
           return null
         },
@@ -48,5 +48,6 @@ export const migrateDatabase = sdk.setupOnInit(async (effects) => {
       requires: ['postgres'],
     })
     .runUntilSuccess(300_000)
-  if (failure) throw new Error(`Database migration failed: ${failure}`)
+  if (result.failure)
+    throw new Error(`Database migration failed: ${result.failure}`)
 })
