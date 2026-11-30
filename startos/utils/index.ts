@@ -12,7 +12,9 @@ export function postgresUrl(password: string): string {
   return `postgres://${POSTGRES_USER}:${password}@127.0.0.1:5432/${POSTGRES_DB}`
 }
 
-const ENV_FILE = '/.startos-init-env'
+// /tmp, not /: a non-root command (buzz-admin runs as buzz) can only delete
+// its own file in a sticky world-writable dir.
+const ENV_FILE = '/tmp/.startos-init-env'
 
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
@@ -43,7 +45,7 @@ export async function envFileCommand(
     command: [
       'sh',
       '-c',
-      `. ${ENV_FILE} && rm -f ${ENV_FILE} && exec "$@"`,
+      `. ${ENV_FILE} && { rm -f ${ENV_FILE}; exec "$@"; }`,
       'startos-env',
       ...command,
     ],
