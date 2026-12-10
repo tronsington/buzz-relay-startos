@@ -32,6 +32,11 @@ const shape = z.looseObject({
   // membership itself always comes from `buzz-admin list-members`. A list
   // rather than a pubkey-keyed object because FileHelper.merge unions object
   // keys — a removed member's name could then never be dropped.
+  // Mobile push (NIP-PL), written only by actions/configurePush.ts. Off unless
+  // the user turns it on. The relay refuses to start with push enabled and no
+  // gateway URL, so the two are always saved together.
+  pushEnabled: z.boolean().catch(false),
+  pushGatewayUrl: z.string().optional().catch(undefined),
   memberNames: z
     .array(z.looseObject({ pubkey: z.string(), name: z.string() }))
     .catch([]),

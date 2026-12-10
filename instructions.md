@@ -39,6 +39,8 @@ Your two devices do the rest between themselves. The QR carries a one-time secre
 - **Set Relay Owner** -- change the relay's owner identity. You can do this at any time; if the relay is running it restarts itself so the change takes effect.
 - **Manage Members** -- your whole member list in one place: a name you choose, that person's `npub` (or hex pubkey), and their role. Add an entry to let someone in, delete one to revoke their access, edit a name or role in place -- nothing takes effect until you save. The name is stored on your server and never shown to Buzz or to anyone else; it is there so you don't have to tell people apart by a 64-character key. You are always a member as the owner, so you won't appear in the list -- change that identity with **Set Relay Owner**. Available while the relay is running.
 
+- **Configure Push Notifications** -- turn mobile push on or off. When on, the relay asks a push gateway to wake members' phones for new messages. The gateway URL defaults to the public Buzz gateway; replace it only if you run your own. Off by default. Saving restarts a running relay. If you turn push off again, review any queued notifications before turning it back on.
+
 **Set Relay Address/URL** is not in this list on purpose: it appears only as a setup task, because the address it picks is permanent.
 
 ## Limitations

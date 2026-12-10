@@ -64,6 +64,16 @@ const dict = {
   'The same Nostr identity is listed twice. Each member can appear only once.': 84,
   "That is the relay owner's own key. The owner is always a member — change that identity with Set Relay Owner.": 85,
 
+  // actions/configurePush.ts
+  'Enable Push Notifications': 99,
+  "Lets the relay ask a push gateway to wake members' phones when they have new messages. Off by default.": 100,
+  'Push Gateway URL': 101,
+  'The exact HTTPS delivery URL of the push gateway, ending in /v1/deliveries or /v1/deliveries/apns. The default is the public Buzz gateway. The relay holds no Apple or Google push keys; the gateway does.': 102,
+  'Must be an http(s) URL ending in /v1/deliveries or /v1/deliveries/apns, with no credentials, query or fragment': 103,
+  'Configure Push Notifications': 104,
+  'Turn mobile push notifications on or off, and choose which push gateway the relay uses.': 105,
+  'If the relay is running, saving this restarts it. Upstream advises that turning push off again means every relay process must be replaced, and that any queued notifications be reviewed before you re-enable it.': 106,
+
   // init/migrateDatabase.ts
   'Applying database migrations': 98,
 } as const

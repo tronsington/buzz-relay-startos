@@ -111,7 +111,7 @@ Install, update and restore start PostgreSQL temporarily and run upstream's `buz
 
 ## Actions
 
-Two are user-facing. The third is hidden and reachable only through the task that raises it.
+Three are user-facing. The fourth is hidden and reachable only through the task that raises it.
 
 ### Manage Members
 
@@ -120,6 +120,16 @@ Add or remove relay members and set their roles. Run it whenever the membership 
 - **What it changes:** the upstream roster via `buzz-admin`, plus `memberNames` in `store.json` for the display names upstream does not store.
 - **Availability:** only while the service is running — it shells into the relay to read the live roster.
 - **Repeat safety:** idempotent; it writes the full membership each time.
+
+### Configure Push Notifications
+
+Turns mobile push (NIP-PL) on or off and sets the push gateway. Off by default.
+
+- **What it changes:** `pushEnabled` and `pushGatewayUrl` in `store.json`. `main.ts` passes `BUZZ_PUSH_ENABLED` always, and `BUZZ_PUSH_GATEWAY_DELIVERY_URL` only when push is on and a URL is saved.
+- **Why both fields:** upstream refuses to start with `BUZZ_PUSH_ENABLED=true` and no delivery URL. The URL must be an exact HTTP(S) `/v1/deliveries` or `/v1/deliveries/apns` with no credentials, query or fragment; the action enforces the same rule. Default: `https://push.buzz.xyz/v1/deliveries/apns`.
+- **No keys here:** APNs/FCM credentials live on the gateway, never the relay.
+- **Rolling back:** upstream says disabling needs every relay writer/worker replaced and the retained queue reviewed before re-enabling (`docs/push-gateway-deployment.md`). Saving restarts the relay, which replaces them.
+- **Repeat safety:** safe to re-run; the last values win.
 
 ### Set Relay Owner
 
