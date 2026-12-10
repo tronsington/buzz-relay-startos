@@ -291,6 +291,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
             // has to be an address that client can actually reach. Sharing the
             // relay's host (interfaces.ts) is what guarantees that.
             BUZZ_PAIRING_RELAY_URL: pairingUrl,
+            // Mobile push. Upstream's default delivery gateway; the relay needs
+            // the URL whenever push is enabled.
+            BUZZ_PUSH_ENABLED: 'true',
+            BUZZ_PUSH_GATEWAY_DELIVERY_URL:
+              'https://push.buzz.xyz/v1/deliveries/apns',
           },
         },
         ready: {
